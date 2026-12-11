@@ -30,15 +30,21 @@
           <small>{{ user.username }}</small>
         </td>
         <td>{{ user.email }}</td>
-        <td><span class="pill">{{ "Admin" if user.is_admin else "HR User" }}</span></td>
+        <td>
+          <span class="pill">{{ "Admin" if user.is_admin else "HR User" }}</span>
+          <small>{{ user.permission_labels|join(", ") }}</small>
+        </td>
         <td><span class="pill {{ 'warn' if not user.active else '' }}">{{ "Active" if user.active else "Disabled" }}</span></td>
         <td>{{ user.created_at.strftime("%d-%m-%Y") if user.created_at else "-" }}</td>
-        <td class="actions">
+        <td class="actions user-actions">
           <form method="post" action="{{ url_for('reset_user_password', user_id=user.user_id) }}">
             <button type="submit">Reset Password</button>
           </form>
           <form method="post" action="{{ url_for('toggle_user', user_id=user.user_id) }}">
             <button type="submit">{{ "Disable" if user.active else "Enable" }}</button>
+          </form>
+          <form method="post" action="{{ url_for('delete_user', user_id=user.user_id) }}" onsubmit="return confirm('Archive this user?');">
+            <button type="submit" class="danger-button">Archive</button>
           </form>
         </td>
       </tr>

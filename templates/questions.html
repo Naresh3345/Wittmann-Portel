@@ -7,52 +7,226 @@
     <h1>Role Questions</h1>
   </div>
   <div class="header-actions">
+    {% if user_can_access('roles') %}
     <a class="secondary-action" href="{{ url_for('roles') }}">Manage Roles</a>
-    <a class="secondary-action" href="{{ url_for('import_questions') }}">Import Excel</a>
+    {% endif %}
+    <a class="secondary-action" href="{{ url_for('import_questions') }}">Import File</a>
     <a class="primary-action" href="{{ url_for('new_question') }}">New Question</a>
   </div>
 </header>
 
-<form class="filters" method="get">
-  <select name="role_slug">
-    <option value="">All roles</option>
-    {% for role in roles %}
-    <option value="{{ role.role_slug }}" {{ "selected" if filters.role_slug == role.role_slug else "" }}>{{ role.role_name }}</option>
-    {% endfor %}
-  </select>
-  <select name="section">
-    <option value="">All sections</option>
-    {% for section in sections %}
-    <option value="{{ section }}" {{ "selected" if filters.section == section else "" }}>{{ section }}</option>
-    {% endfor %}
-  </select>
-  <select name="active">
-    <option value="">All status</option>
-    <option value="true" {{ "selected" if filters.active == "true" else "" }}>Active</option>
-    <option value="false" {{ "selected" if filters.active == "false" else "" }}>Disabled</option>
-  </select>
-  <button type="submit">Apply</button>
+<form class="approval-toolbar panel questions-filter-panel" method="get">
+  <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; flex: 1;">
+    <div style="flex: 1.5; min-width: 240px;">
+      <input type="search" name="search" class="live-autocomplete" data-scope="questions" placeholder="Search question, topic, code..." value="{{ filters.search or '' }}">
+    </div>
+    <div style="flex: 1; min-width: 140px;">
+      <select name="role_slug" id="roleFilterSelect" onchange="updateRoleQuestionSets(this.value)">
+        <option value="">All roles</option>
+        {% for role in roles %}
+        <option value="{{ role.role_slug }}" {{ "selected" if filters.role_slug == role.role_slug else "" }}>{{ role.role_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="flex: 1; min-width: 120px;">
+      <select name="question_set" id="questionSetFilterSelect">
+        <option value="">All sets</option>
+        {% for question_set in question_sets %}
+        <option value="{{ question_set }}" {{ "selected" if filters.question_set == question_set else "" }}>{{ question_set }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="flex: 1; min-width: 130px;">
+      <select name="section">
+        <option value="">All sections</option>
+        {% for section in sections %}
+        <option value="{{ section }}" {{ "selected" if filters.section == section else "" }}>{{ section }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="flex: 1; min-width: 120px;">
+      <select name="active">
+        <option value="">All status</option>
+        <option value="true" {{ "selected" if filters.active == "true" else "" }}>Active</option>
+        <option value="false" {{ "selected" if filters.active == "false" else "" }}>Disabled</option>
+      </select>
+    </div>
+  </div>
+  <div class="actions">
+    <button type="submit" class="search-btn" style="height: 42px; padding: 0 24px; font-weight: 700;">Apply</button>
+  </div>
 </form>
 
-<section class="question-grid">
-  {% for q in questions %}
-  <article class="question-card {{ '' if q.active else 'disabled' }}">
-    <div class="question-top">
-      <span class="pill">{{ q.section }}</span>
-      <span>{{ q.difficulty }}</span>
-    </div>
-    <h2>{{ q.topic }}</h2>
-    <p>{{ q.question_text }}</p>
-    <small>{{ q.role_slug }} · {{ q.question_code or "No code" }}</small>
-    <div class="question-actions">
-      <a href="{{ url_for('edit_question', question_id=q.question_id) }}">Edit</a>
-      <form method="post" action="{{ url_for('toggle_question', question_id=q.question_id) }}">
-        <button type="submit">{{ "Disable" if q.active else "Enable" }}</button>
-      </form>
-    </div>
-  </article>
-  {% else %}
-  <p class="empty">No questions found.</p>
-  {% endfor %}
+{% set apt_count = (questions | selectattr('section', 'equalto', 'Aptitude') | list) | length %}
+{% set prog_count = (questions | selectattr('section', 'equalto', 'Programming') | list) | length %}
+{% set ai_count = (questions | selectattr('section', 'equalto', 'AI Interview Round') | list) | length %}
+
+<section class="metrics-grid">
+  <article><span>Aptitude Questions</span><strong>{{ apt_count }}</strong></article>
+  <article><span>Programming Questions</span><strong>{{ prog_count }}</strong></article>
+  <article><span>AI Round Questions</span><strong>{{ ai_count }}</strong></article>
+  <article><span>Total Questions</span><strong>{{ questions|length }}</strong></article>
 </section>
+
+
+{% if selected_role %}
+{% set current_sets = selected_role.allowed_question_sets or '' %}
+<section class="panel question-paper-panel">
+  <div class="panel-title">
+    <div>
+      <h2>Candidate Question Paper Settings</h2>
+      <p class="muted">Configure question set selection, question counts, and total marks for {{ selected_role.role_name }}.</p>
+    </div>
+    <span class="pill">{{ selected_role.role_name }}</span>
+  </div>
+  <form class="paper-settings-form" method="post" action="{{ url_for('update_question_paper_settings') }}" style="display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-end;">
+    <input type="hidden" name="role_slug" value="{{ selected_role.role_slug }}">
+    <label style="flex: 1.2; min-width: 200px;">
+      Paper Set Selection
+      <select name="paper_set_selection" id="paper_set_selection" onchange="toggleCustomSetInput(this)">
+        <option value="all" {{ "selected" if not current_sets or current_sets == 'all' else "" }}>All Sets Mixed (Mix & Shuffle from all added sets)</option>
+        {% for s in ["Set 1", "Set 2", "Set 3", "Set 4", "Set 5"] %}
+          {% if s not in question_sets %}
+          <option value="{{ s }}" {{ "selected" if current_sets == s else "" }}>{{ s }}</option>
+          {% endif %}
+        {% endfor %}
+        {% for s in question_sets %}
+        <option value="{{ s }}" {{ "selected" if current_sets == s else "" }}>{{ s }}</option>
+        {% endfor %}
+        <option value="custom" {{ "selected" if current_sets and current_sets not in question_sets and current_sets not in ["Set 1", "Set 2", "Set 3", "Set 4", "Set 5", "all"] else "" }}>Multiple Custom Sets...</option>
+      </select>
+    </label>
+    
+    <label id="custom_sets_wrapper" style="flex: 1; min-width: 180px; display: {{ 'block' if current_sets and current_sets not in question_sets and current_sets not in ['Set 1', 'Set 2', 'Set 3', 'Set 4', 'Set 5', 'all'] else 'none' }};">
+      Multiple Sets (comma separated)
+      <input name="custom_question_sets" value="{{ current_sets }}" placeholder="Example: Set 1, Set 2">
+    </label>
+
+    <label style="flex: 0.8; min-width: 140px;">
+      Total Question Count
+      <input type="number" name="total_paper_questions" min="1" max="200" value="{{ selected_role.total_paper_questions or 30 }}" required>
+    </label>
+
+    <label style="flex: 0.8; min-width: 140px;">
+      Total Paper Marks
+      <input type="number" name="total_paper_marks" min="0" max="1000" step="0.01" value="{{ selected_role.total_paper_marks or 0 }}">
+    </label>
+
+    <label style="flex: 0.8; min-width: 140px;">
+      Shortlist Minimum Marks
+      <input type="number" name="shortlist_min_marks" min="0" max="1000" step="0.01" value="{{ selected_role.shortlist_min_marks or 0 }}">
+    </label>
+
+    <button type="submit" class="primary-action" style="height: 42px; padding: 0 24px; font-weight: 700; border-radius: 8px;">Save Paper Settings</button>
+  </form>
+  <p class="muted" style="margin-top: 0.75rem;">
+    When <strong>All Sets Mixed</strong> is chosen, questions from all active question sets are mixed and shuffled together up to the specified <strong>Total Question Count</strong>.
+  </p>
+</section>
+
+<script>
+  function toggleCustomSetInput(selectEl) {
+    const customWrapper = document.getElementById('custom_sets_wrapper');
+    if (customWrapper) {
+      customWrapper.style.display = selectEl.value === 'custom' ? 'block' : 'none';
+    }
+    const val = selectEl.value;
+    if (val && val !== 'custom' && val !== 'all') {
+      const slug = val.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      const targetPanel = document.getElementById('set-panel-' + slug);
+      if (targetPanel && targetPanel.parentNode) {
+        targetPanel.parentNode.insertBefore(targetPanel, targetPanel.parentNode.firstChild);
+        targetPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  }
+</script>
+{% endif %}
+
+{% set sets_group = grouped_questions if grouped_questions else (questions | groupby('question_set')) %}
+
+<div id="set-panels-container">
+{% for set_name, set_questions in sets_group %}
+{% set conf_str = (selected_role.allowed_question_sets or '') if selected_role else '' %}
+{% set is_active_set = conf_str and (set_name|lower in conf_str|lower or conf_str|lower == set_name|lower) %}
+<section class="panel set-group-panel" id="set-panel-{{ (set_name or 'set') | lower | replace(' ', '-') }}" style="margin-bottom: 2rem; background: #ffffff; border: {{ '2px solid #166534' if is_active_set else '1px solid #e2e8f0' }}; border-radius: 12px; padding: 1.5rem; {{ 'box-shadow: 0 4px 14px rgba(22, 101, 52, 0.12);' if is_active_set else '' }}">
+  <div class="panel-title" style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid {{ '#166534' if is_active_set else '#880e4f' }}; padding-bottom: 0.75rem; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
+    <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+      <span class="pill" style="background: {{ '#166534' if is_active_set else '#880e4f' }}; color: #ffffff; font-size: 0.85rem; padding: 4px 14px; border-radius: 20px; font-weight: 800; letter-spacing: 0.5px;">{{ set_name or 'Default Set' }}</span>
+      {% if is_active_set %}
+      <span class="pill" style="background: #dcfce7; color: #166534; font-size: 0.78rem; padding: 3px 10px; border-radius: 20px; font-weight: 800; border: 1px solid #bbf7d0;">✓ ACTIVE CANDIDATE SET</span>
+      {% endif %}
+      <h2 style="margin: 0; font-size: 1.25rem; color: #0f172a;">Question Paper ({{ set_questions | length }} Total Questions)</h2>
+    </div>
+    <div style="display: flex; gap: 0.5rem; align-items: center;">
+      <span class="pill" style="background: #e0e7ff; color: #3730a3; font-weight: 700;">{{ (set_questions | selectattr('section', 'equalto', 'Aptitude') | list) | length }} Aptitude</span>
+      <span class="pill" style="background: #fef3c7; color: #92400e; font-weight: 700;">{{ (set_questions | selectattr('section', 'equalto', 'Programming') | list) | length }} Programming</span>
+      <span class="pill" style="background: #fce7f3; color: #9d174d; font-weight: 700;">{{ (set_questions | selectattr('section', 'equalto', 'AI Interview Round') | list) | length }} AI Round</span>
+      <span style="display: inline-flex; align-items: center; justify-content: center; background: #dcfce7; color: #166534; font-weight: 800; font-size: 0.85rem; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #bbf7d0; margin-left: 0.25rem;" title="Total Questions in {{ set_name }}">{{ set_questions | length }}</span>
+    </div>
+  </div>
+
+  {% if set_questions %}
+  <div class="question-grid">
+    {% for q in set_questions %}
+    <article class="question-card {{ '' if q.active else 'disabled' }}">
+      <div class="question-top">
+        <span class="pill">{{ q.section }}</span>
+        <span class="pill" style="background: rgba(136, 14, 79, 0.1); color: #880e4f; font-weight: 700;">{{ q.question_set }}</span>
+        <span>{{ q.difficulty }}</span>
+      </div>
+      <h2>{{ q.topic }}</h2>
+      <div class="question-preview">{{ q.question_text | question_content }}</div>
+      <small>{{ q.role_slug }} - {{ q.question_set }} - {{ q.question_code or "No code" }}</small>
+      <div class="question-actions">
+        <a href="{{ url_for('edit_question', question_id=q.question_id) }}">Edit</a>
+        <form method="post" action="{{ url_for('toggle_question', question_id=q.question_id) }}">
+          <button type="submit">{{ "Disable" if q.active else "Enable" }}</button>
+        </form>
+        {% if session.get("hr_is_admin") %}
+        <form method="post" action="{{ url_for('delete_question', question_id=q.question_id) }}" onsubmit="return confirm('Archive this question?');">
+          <button type="submit" class="danger-button">Archive</button>
+        </form>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div style="padding: 2.5rem 1.5rem; text-align: center; background: #f8fafc; border-radius: 8px; border: 2px dashed #cbd5e1; margin-top: 0.5rem;">
+    <p style="margin: 0; color: #475569; font-weight: 700; font-size: 1.05rem;">No questions uploaded for {{ set_name }} in {{ selected_role.role_name if selected_role else 'this role' }} yet.</p>
+    <p style="margin: 0.5rem 0 0; color: #64748b; font-size: 0.9rem;">Candidates taking this test will receive questions from active question sets when available.</p>
+    <div style="margin-top: 1rem;">
+      <a class="primary-action" href="{{ url_for('import_questions') }}" style="display: inline-block; padding: 8px 18px; text-decoration: none; border-radius: 6px;">Import {{ set_name }} File</a>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<p class="empty">No questions found.</p>
+{% endfor %}
+</div>
+<script>
+async function updateRoleQuestionSets(roleSlug) {
+  const setSelect = document.getElementById('questionSetFilterSelect');
+  if (!setSelect) return;
+  const currentVal = setSelect.value;
+  setSelect.innerHTML = '<option value="">All sets</option>';
+  try {
+    const res = await fetch('/api/role-question-sets?role_slug=' + encodeURIComponent(roleSlug));
+    const data = await res.json();
+    if (data.sets && data.sets.length > 0) {
+      data.sets.forEach(setName => {
+        const opt = document.createElement('option');
+        opt.value = setName;
+        opt.textContent = setName;
+        if (setName === currentVal) opt.selected = true;
+        setSelect.appendChild(opt);
+      });
+    }
+  } catch (err) {
+    console.error('Failed to fetch role question sets:', err);
+  }
+}
+</script>
 {% endblock %}

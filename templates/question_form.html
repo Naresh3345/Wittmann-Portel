@@ -49,12 +49,23 @@
       <input name="question_code" value="{{ question.question_code if question else '' }}">
     </label>
     <label>
+      Question Set
+      <input name="question_set" value="{{ question.question_set if question else request.args.get('question_set', 'Set 1') }}" placeholder="Example: Set 1" required>
+    </label>
+    <label>
       Topic
       <input name="topic" value="{{ question.topic if question else '' }}" required>
     </label>
+  </div>
+
+  <div class="form-row two">
     <label>
       Marks
       <input type="number" name="marks" min="1" max="100" value="{{ question.marks if question else 5 }}">
+    </label>
+    <label>
+      Question Allowed Time (seconds)
+      <input type="number" name="time_limit_seconds" min="5" max="600" value="{{ question.time_limit_seconds if question and question.time_limit_seconds else 90 }}" placeholder="Seconds allowed for this question (default 90s)" required>
     </label>
   </div>
 

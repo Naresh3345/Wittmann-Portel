@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+{% block title %}Candidate Approval{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Selection Workflow</p>
+    <h1>Candidate Approval</h1>
+    <p class="muted">Approve TL, HR, and MD stages, send dated candidate emails, and review reports from one page.</p>
+  </div>
+</header>
+
+<form id="bulk-approval-form" method="post" action="{{ url_for('approve_selected_candidate_stages') }}">
+  <input type="hidden" name="attendance_date" id="bulk_attendance_date">
+</form>
+
+<section class="approval-toolbar panel">
+  <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; flex: 1;">
+    <label class="select-all-control">
+      <input type="checkbox" id="approval-select-all">
+      <span>Select all on this page</span>
+    </label>
+    <form method="get" class="approval-search-form">
+      <input type="search" name="search" class="live-autocomplete" data-scope="approval" placeholder="Search candidate name, email, phone, role..." value="{{ search_query or '' }}">
+      <button type="submit" class="search-btn">Search</button>
+      {% if search_query %}
+      <a href="{{ url_for('candidate_approval') }}" class="clear-search-btn" title="Clear search">Clear</a>
+      {% endif %}
+    </form>
+    <p class="muted showing-candidates-counter" style="margin: 0; white-space: nowrap;">Showing {{ approvals|length }} of {{ total_candidates }} candidates. Page {{ page }} of {{ total_pages }}.</p>
+  </div>
+  <div class="actions">
+    <button type="submit" form="bulk-approval-form" class="date-popup-trigger" data-mode="bulk">Approve Selected</button>
+  </div>
+</section>
+
+<section class="approval-board">
+  {% for item in approvals %}
+  {% set selected = selected_interview_id and (selected_interview_id|string == item.interview_id|string) %}
+  {% set is_complete = item.current_stage == "Complete" %}
+  <article class="approval-card {{ 'selected' if selected else '' }}" id="approval-{{ item.interview_id }}" style="{{ 'border: 2px solid #880e4f; box-shadow: 0 0 12px rgba(136, 14, 79, 0.25);' if selected else '' }}">
+    <div class="approval-head">
+      <div class="approval-title-line">
+        <label class="approval-card-check">
+          <input type="checkbox" class="approval-check" name="interview_ids" value="{{ item.interview_id }}" form="bulk-approval-form" {{ "disabled" if is_complete else "" }}>
+        </label>
+        <div>
+          <p class="eyebrow">{{ item.current_stage if not is_complete else item.final_status }}</p>
+          <h2>Candidate Name: {{ item.name }}</h2>
+          <p class="muted">Email ID: {{ item.email }} | Phone: {{ item.phone }}</p>
+        </div>
+      </div>
+      <div class="approval-score">
+        <span>Marks</span>
+        <strong>{{ item.total_score }}</strong>
+      </div>
+    </div>
+
+    <div class="approval-meta">
+      <div><span>Role</span><strong>{{ item.role_name }}</strong></div>
+      <div><span>Test Status</span><strong>{{ item.status }}</strong></div>
+      <div><span>Location</span><strong>{{ item.candidate_location or "-" }}</strong></div>
+      <div><span>Degree</span><strong>{{ item.candidate_degree or "-" }}</strong></div>
+      <div>
+        <span>WARNINGS</span>
+        <button type="button" class="warning-badge-btn" onclick="openWarningsModal('{{ item.interview_id }}')">
+          ⚠️ {{ item.warning_count or 0 }} Warnings
+        </button>
+      </div>
+    </div>
+
+    <div class="approval-file-actions actions">
+      {% if item.report_path %}
+      <a href="{{ url_for('view_report', interview_id=item.interview_id) }}">View Report</a>
+      <a href="{{ url_for('download_report', interview_id=item.interview_id) }}">Download Report</a>
+      {% endif %}
+      {% if item.ai_interview_report_path %}
+      <a href="{{ url_for('view_ai_interview_report', interview_id=item.interview_id) }}">View AI Interview Report</a>
+      <a href="{{ url_for('download_ai_interview_report', interview_id=item.interview_id) }}">Download AI Interview Report</a>
+      {% endif %}
+      {% if item.ai_interview_audio_path %}
+      <a href="{{ url_for('view_ai_interview_audio', interview_id=item.interview_id) }}">Listen AI Interview Audio</a>
+      <a href="{{ url_for('download_ai_interview_audio', interview_id=item.interview_id) }}">Download AI Interview Audio</a>
+      {% endif %}
+      {% if item.resume_path %}
+      <a href="{{ url_for('view_resume', interview_id=item.interview_id) }}">View Resume</a>
+      <a href="{{ url_for('download_resume', interview_id=item.interview_id) }}">Download Resume</a>
+      {% endif %}
+    </div>
+
+    <div class="approval-steps">
+      <div class="approval-step {{ 'done' if item.tl_status == 'Approved' else 'active' if item.current_stage == 'TL' else '' }}">
+        <span>TL</span>
+        <strong>{{ item.tl_status }}</strong>
+        <small>{{ item.tl_approved_by or "Waiting" }}</small>
+      </div>
+      <div class="approval-step {{ 'done' if item.hr_status == 'Approved' else 'active' if item.current_stage == 'HR' else '' }}">
+        <span>HR</span>
+        <strong>{{ item.hr_status }}</strong>
+        <small>{{ item.hr_approved_by or "Waiting" }}</small>
+      </div>
+      <div class="approval-step {{ 'done' if item.md_status == 'Approved' else 'active' if item.current_stage == 'MD' else '' }}">
+        <span>MD</span>
+        <strong>{{ item.md_status }}</strong>
+        <small>{{ item.md_approved_by or "Waiting" }}</small>
+      </div>
+    </div>
+
+    <div class="approval-notes">
+      <div class="note-box">
+        <span>TL Notes</span>
+        {% if item.current_stage in ["HR", "MD", "Complete"] and not item.tl_visible_to_hr and item.current_stage == "HR" %}
+        <p class="muted">TL notes are hidden for HR.</p>
+        {% elif item.current_stage in ["MD", "Complete"] and not item.tl_visible_to_md %}
+        <p class="muted">TL notes are hidden for MD.</p>
+        {% else %}
+        <p>{{ item.tl_note or "No TL notes added yet." }}</p>
+        {% endif %}
+      </div>
+      <div class="note-box">
+        <span>HR Notes</span>
+        {% if item.current_stage in ["MD", "Complete"] and not item.hr_visible_to_md %}
+        <p class="muted">HR notes are hidden for MD.</p>
+        {% else %}
+        <p>{{ item.hr_note or "No HR notes added yet." }}</p>
+        {% endif %}
+      </div>
+      <div class="note-box">
+        <span>MD Notes</span>
+        <p>{{ item.md_note or "No MD notes added yet." }}</p>
+      </div>
+    </div>
+
+    {% if item.current_stage == "TL" %}
+    <form class="approval-form" method="post" action="{{ url_for('approve_candidate_stage', interview_id=item.interview_id, stage='TL') }}">
+      <input type="hidden" name="attendance_date" class="attendance-date-field">
+      <label for="tl_note_{{ item.interview_id }}">TL Interview Notes</label>
+      <textarea id="tl_note_{{ item.interview_id }}" name="note" maxlength="4000" placeholder="Add TL interview notes">{{ item.tl_note or "" }}</textarea>
+      <div class="visibility-options">
+        <label><input type="checkbox" name="tl_visible_to_hr" checked> Visible to HR</label>
+        <label><input type="checkbox" name="tl_visible_to_md" checked> Visible to MD</label>
+      </div>
+      <button type="submit" class="date-popup-trigger">Approve TL and Send to HR</button>
+    </form>
+    {% elif item.current_stage == "HR" %}
+    <form class="approval-form" method="post" action="{{ url_for('approve_candidate_stage', interview_id=item.interview_id, stage='HR') }}">
+      <input type="hidden" name="attendance_date" class="attendance-date-field">
+      <label for="hr_note_{{ item.interview_id }}">HR Process Notes</label>
+      <textarea id="hr_note_{{ item.interview_id }}" name="note" maxlength="4000" placeholder="Add HR process notes">{{ item.hr_note or "" }}</textarea>
+      <div class="visibility-options">
+        <label><input type="checkbox" name="hr_visible_to_md" checked> Visible to MD</label>
+      </div>
+      <button type="submit" class="date-popup-trigger">Approve HR and Send to MD</button>
+    </form>
+    {% elif item.current_stage == "MD" %}
+    <form class="approval-form" method="post" action="{{ url_for('approve_candidate_stage', interview_id=item.interview_id, stage='MD') }}">
+      <input type="hidden" name="attendance_date" class="attendance-date-field">
+      <label for="md_note_{{ item.interview_id }}">MD Final Round Notes</label>
+      <textarea id="md_note_{{ item.interview_id }}" name="note" maxlength="4000" placeholder="Add MD final round notes">{{ item.md_note or "" }}</textarea>
+      <button type="submit" class="date-popup-trigger">Approve MD and Send Offer</button>
+    </form>
+    {% else %}
+    <div class="approval-complete">
+      <strong>Offer Approved</strong>
+      <span>Final approval is complete for this candidate.</span>
+    </div>
+    {% endif %}
+  </article>
+  {% else %}
+  <section class="panel">
+    <p class="empty">No completed candidates are ready for approval.</p>
+  </section>
+  {% endfor %}
+</section>
+
+{% if total_pages > 1 %}
+<nav class="pagination" aria-label="Candidate approval pages">
+  {% if page > 1 %}
+  <a href="{{ url_for('candidate_approval', page=page-1) }}">Previous</a>
+  {% endif %}
+  <span>Page {{ page }} of {{ total_pages }}</span>
+  {% if page < total_pages %}
+  <a href="{{ url_for('candidate_approval', page=page+1) }}">Next</a>
+  {% endif %}
+</nav>
+{% endif %}
+
+<div class="approval-modal-backdrop" id="approval-date-modal" hidden>
+  <div class="approval-modal" role="dialog" aria-modal="true" aria-labelledby="approval-date-title">
+    <h2 id="approval-date-title">Candidate Attendance Date</h2>
+    <p class="muted">Select the date the candidate should come. This date will be included in the email.</p>
+    <label for="approval-date-input">Coming Date</label>
+    <input type="date" id="approval-date-input" required>
+    <div class="actions">
+      <button type="button" class="secondary-button" id="approval-date-cancel">Cancel</button>
+      <button type="button" id="approval-date-confirm">Continue Approval</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const selectedApproval = document.getElementById("approval-{{ selected_interview_id }}");
+  if (selectedApproval) {
+    selectedApproval.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  const approvalSelectAll = document.getElementById("approval-select-all");
+  const approvalChecks = Array.from(document.querySelectorAll(".approval-check:not(:disabled)"));
+  if (approvalSelectAll) {
+    approvalSelectAll.addEventListener("change", () => {
+      approvalChecks.forEach((checkbox) => {
+        checkbox.checked = approvalSelectAll.checked;
+      });
+    });
+  }
+
+  const modal = document.getElementById("approval-date-modal");
+  const dateInput = document.getElementById("approval-date-input");
+  const cancelButton = document.getElementById("approval-date-cancel");
+  const confirmButton = document.getElementById("approval-date-confirm");
+  let pendingForm = null;
+
+  function openDateModal(form) {
+    pendingForm = form;
+    dateInput.value = "";
+    modal.hidden = false;
+    dateInput.focus();
+  }
+
+  function closeDateModal() {
+    modal.hidden = true;
+    pendingForm = null;
+  }
+
+  document.querySelectorAll(".date-popup-trigger").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      const form = button.form;
+      if (button.dataset.mode === "bulk" && approvalChecks.every((checkbox) => !checkbox.checked)) {
+        alert("Select at least one candidate to approve.");
+        event.preventDefault();
+        return;
+      }
+      event.preventDefault();
+      openDateModal(form);
+    });
+  });
+
+  cancelButton.addEventListener("click", closeDateModal);
+  confirmButton.addEventListener("click", () => {
+    if (!dateInput.value) {
+      dateInput.reportValidity();
+      return;
+    }
+    const field = pendingForm.querySelector(".attendance-date-field") || document.getElementById("bulk_attendance_date");
+    field.value = dateInput.value;
+    pendingForm.submit();
+  });
+</script>
+
+<!-- Proctoring Warnings Modal -->
+<div id="warningsModal" class="modal-overlay" style="display: none;">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="warningsModalTitle">Proctoring Warnings Log</h3>
+      <button type="button" class="modal-close" onclick="closeWarningsModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="warningsModalBody">
+      <p class="muted">Loading warning logs...</p>
+    </div>
+  </div>
+</div>
+
+<script>
+async function openWarningsModal(interviewId) {
+  const modal = document.getElementById('warningsModal');
+  const modalBody = document.getElementById('warningsModalBody');
+  const modalTitle = document.getElementById('warningsModalTitle');
+  modal.style.display = 'flex';
+  modalBody.innerHTML = '<p class="muted">Loading warning logs...</p>';
+  try {
+    const res = await fetch('/api/candidate-warnings/' + interviewId);
+    const data = await res.json();
+    if (data.error) {
+      modalBody.innerHTML = '<p class="error-msg">' + data.error + '</p>';
+      return;
+    }
+    modalTitle.textContent = 'Proctoring Warnings Log - ' + (data.candidate_name || 'Candidate');
+    if (!data.violations || data.violations.length === 0) {
+      modalBody.innerHTML = '<p class="muted" style="padding: 1rem 0;">No proctoring violations recorded for this candidate.</p>';
+      return;
+    }
+    let html = '<table class="warnings-table"><thead><tr><th>#</th><th>Type / Kind</th><th>Details</th><th>Timestamp</th></tr></thead><tbody>';
+    data.violations.forEach((v, idx) => {
+      html += `<tr>
+        <td>${idx + 1}</td>
+        <td><span class="warning-kind-pill">${v.kind || v.warning_type || 'Warning'}</span></td>
+        <td>${v.detail || v.reason || v.question_text || '-'}</td>
+        <td>${v.timestamp || v.time || '-'}</td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    modalBody.innerHTML = html;
+  } catch (err) {
+    modalBody.innerHTML = '<p class="error-msg">Failed to load warnings log.</p>';
+  }
+}
+
+function closeWarningsModal() {
+  document.getElementById('warningsModal').style.display = 'none';
+}
+</script>
+{% endblock %}

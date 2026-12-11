@@ -5,3 +5,6 @@
 __pycache__/
 *.py[cod]
 .vercel/
+*.log
+/output/
+/tmp/

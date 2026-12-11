@@ -11,16 +11,67 @@
 
 <section class="content-grid">
   <form class="editor-form" method="post" enctype="multipart/form-data">
+    <div class="form-row">
+      <label style="flex: 1.5;">
+        Target Role
+        <select name="selected_role_slug" id="role-select" onchange="toggleCustomRoleInputs(this)">
+          <option value="">-- Choose Existing Role --</option>
+          {% for role in roles %}
+          <option value="{{ role.role_slug }}" data-name="{{ role.role_name }}">{{ role.role_name }} ({{ role.role_slug }})</option>
+          {% endfor %}
+          <option value="new">+ Create New Role</option>
+        </select>
+      </label>
+      <label id="role-name-wrapper">
+        Role Name
+        <input name="role_name" id="role_name_input" placeholder="Example: Software Development">
+      </label>
+      <label id="role-slug-wrapper">
+        Role Slug
+        <input name="role_slug" id="role_slug_input" placeholder="Example: software-development">
+      </label>
+      <label>
+        Question Set
+        <input name="question_set" value="Set 1" placeholder="Example: Set 1" required>
+      </label>
+    </div>
+    <div class="form-row">
+      <label>
+        Default Topic
+        <input name="topic" placeholder="Optional. Auto-filled for numbered Word papers">
+      </label>
+      <label>
+        Default Difficulty
+        <select name="difficulty">
+          <option value="">Auto</option>
+          <option>Easy</option>
+          <option>Medium</option>
+          <option>Hard</option>
+        </select>
+      </label>
+      <label>
+        Marks
+        <input type="number" name="marks" min="1" max="100" value="5">
+      </label>
+    </div>
     <label>
-      Excel or CSV file
-      <input type="file" name="question_file" accept=".xlsx,.xlsm,.csv" required>
+      Question file (.docx, .xlsx, .csv)
+      <input type="file" name="question_file" accept=".xlsx,.xlsm,.csv,.docx" required>
+    </label>
+    <label>
+      Answer key file (Optional)
+      <input type="file" name="answer_key_file" accept=".xlsx,.xlsm,.csv,.docx,.txt">
+    </label>
+    <label class="check-row">
+      <input type="checkbox" name="replace_set" checked>
+      Remove existing questions from this role and question set before importing
     </label>
     <button class="primary-action" type="submit">Import Questions</button>
   </form>
 
   <div class="panel">
     <div class="panel-title">
-      <h2>Required Columns</h2>
+      <h2>Excel / CSV Columns</h2>
     </div>
     <table>
       <thead>
@@ -48,5 +99,43 @@
       </tbody>
     </table>
   </div>
+
+  <div class="panel">
+    <div class="panel-title">
+      <h2>Word Format</h2>
+    </div>
+    <p class="muted">Word files can use a table with the same columns, labeled blocks, or normal numbered questions. Tables and embedded question images are preserved for the candidate interview screen.</p>
+    <pre>Role Name: Software Development
+Question Set: Set 1
+Section: Aptitude
+Topic: Logical Reasoning
+Difficulty: Medium
+Question: Your question text
+Options: A. One | B. Two | C. Three | D. Four
+Correct Answer: B. Two
+Marks: 5</pre>
+    <p class="muted">Answer key files can be a table with Question Number and Correct Answer, or simple lines like:</p>
+    <pre>1) D. 77/90
+2) C. Five green faces and two red faces
+23) SELECT AVG(Marks) FROM Student;</pre>
+  </div>
 </section>
+
+<script>
+  function toggleCustomRoleInputs(selectEl) {
+    const isNew = selectEl.value === 'new';
+    const isChosen = selectEl.value && !isNew;
+    const nameInput = document.getElementById('role_name_input');
+    const slugInput = document.getElementById('role_slug_input');
+    if (isChosen) {
+      const selectedOpt = selectEl.options[selectEl.selectedIndex];
+      const nameAttr = selectedOpt.getAttribute('data-name');
+      if (nameInput) nameInput.value = nameAttr || selectedOpt.text.split(' (')[0] || '';
+      if (slugInput) slugInput.value = selectEl.value;
+    } else if (!isNew) {
+      if (nameInput) nameInput.value = '';
+      if (slugInput) slugInput.value = '';
+    }
+  }
+</script>
 {% endblock %}

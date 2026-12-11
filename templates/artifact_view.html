@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="eyebrow">{{ artifact_type|title }}</p>
+    <h1>{{ title }}</h1>
+    <p class="muted">{{ item.name }} - {{ item.role_name }} - Score {{ item.total_score }}</p>
+  </div>
+  <div class="header-actions">
+    <a class="secondary-action" href="{{ url_for('candidates') }}">Back to Candidates</a>
+    <a class="primary-action" href="{{ download_url }}">Download {{ artifact_type|title }}</a>
+  </div>
+</header>
+
+<section class="artifact-shell">
+  <aside class="artifact-sidebar panel">
+    <h2>Candidate Details</h2>
+    <dl>
+      <div><dt>Name</dt><dd>{{ item.name }}</dd></div>
+      <div><dt>Email</dt><dd>{{ item.email }}</dd></div>
+      <div><dt>Phone</dt><dd>{{ item.phone }}</dd></div>
+      <div><dt>Role</dt><dd>{{ item.role_name }}</dd></div>
+      <div><dt>Status</dt><dd>{{ item.shortlist_status or "Pending" }}</dd></div>
+      <div><dt>File</dt><dd>{{ file_path.name }}</dd></div>
+    </dl>
+  </aside>
+
+  <article class="artifact-viewer panel">
+    {% if item.ai_interview_audio_path and artifact_type == 'report' %}
+    <div style="padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; background: rgba(136, 14, 79, 0.04); border: 1px solid rgba(136, 14, 79, 0.15); border-radius: 10px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+        <div>
+          <span class="eyebrow" style="color: #880e4f; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Round 3 Audio</span>
+          <h3 style="margin: 0.2rem 0 0; font-size: 1.1rem; color: #111;">Candidate AI Interview Audio Playback</h3>
+        </div>
+        <a class="secondary-action" href="{{ url_for('download_ai_interview_audio', interview_id=item.interview_id) }}" style="font-size: 0.85rem; padding: 0.35rem 0.75rem;">Download Audio</a>
+      </div>
+      <audio controls src="{{ url_for('inline_ai_interview_audio', interview_id=item.interview_id) }}" style="width: 100%; border-radius: 8px;"></audio>
+    </div>
+    {% endif %}
+
+    {% if file_path.suffix.lower() == ".pdf" %}
+    <iframe src="{{ inline_url }}" title="{{ title }}"></iframe>
+    {% elif file_path.suffix.lower() in [".webm", ".mp4", ".m4a", ".ogg", ".wav", ".mp3"] %}
+    <div style="padding: 2.5rem; text-align: center;">
+      <h2 style="margin-bottom: 1rem;">Candidate AI Interview Audio Playback</h2>
+      <p class="muted" style="margin-bottom: 1.5rem;">Listen to the candidate's recorded microphone audio for this interview.</p>
+      <audio controls src="{{ inline_url }}" style="width: 100%; max-width: 600px;"></audio>
+    </div>
+    {% elif file_path.suffix.lower() in [".txt", ".csv", ".docx"] %}
+    <pre>{{ preview_text or "No text preview is available for this file." }}</pre>
+    {% else %}
+    <div class="artifact-fallback">
+      <h2>Preview Not Available</h2>
+      <p class="muted">This file type cannot be previewed in the browser. Use the download button to open it on your system.</p>
+      <a class="primary-action" href="{{ download_url }}">Download {{ artifact_type|title }}</a>
+    </div>
+    {% endif %}
+  </article>
+</section>
+{% endblock %}

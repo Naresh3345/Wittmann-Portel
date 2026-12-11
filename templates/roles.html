@@ -16,6 +16,10 @@
       <tr>
         <th>Role</th>
         <th>Slug</th>
+        <th>Allowed Degrees</th>
+        <th>Question Sets</th>
+        <th>Marks</th>
+        <th>Time</th>
         <th>Questions</th>
         <th>Ready For Interview</th>
         <th>Actions</th>
@@ -23,25 +27,49 @@
     </thead>
     <tbody>
       {% for role in roles %}
-      {% set ready = role.active_aptitude >= sections.Aptitude and role.active_programming >= sections.Programming %}
+      {% set aptitude_ready = (not role.aptitude_enabled) or role.active_aptitude >= (role.required_aptitude or sections.Aptitude) %}
+      {% set programming_ready = (not role.programming_enabled) or role.active_programming >= (role.required_programming or sections.Programming) %}
+      {% set ai_interview_ready = (not role.ai_interview_enabled) or (role.active_ai_interview or 0) >= (role.required_ai_interview or role.ai_interview_max_questions or 15) %}
+      {% set ready = (role.aptitude_enabled or role.programming_enabled or role.ai_interview_enabled) and aptitude_ready and programming_ready and ai_interview_ready %}
       <tr>
         <td><strong>{{ role.role_name }}</strong></td>
         <td><small>{{ role.role_slug }}</small></td>
+        <td><small>{{ format_degree_list(role.allowed_degrees) }}</small></td>
+        <td>
+          <small>{{ format_question_sets(role.allowed_question_sets) }}</small>
+          <small>Count scope: {{ role.question_scope or "All active sets" }}</small>
+        </td>
+        <td>
+          <small>Total {{ role.total_paper_marks or "1/question" }}</small>
+          <small>Shortlist {{ role.shortlist_min_marks or shortlist_min_score }}</small>
+        </td>
+        <td>
+          <small>Aptitude {{ role.aptitude_minutes }} min - {{ "On" if role.aptitude_enabled else "Off" }}</small>
+          <small>Programming {{ role.programming_minutes }} min - {{ "On" if role.programming_enabled else "Off" }}</small>
+          <small>AI Interview {{ role.ai_interview_minutes }} min / {{ role.ai_interview_max_questions }} q - {{ "On" if role.ai_interview_enabled else "Off" }}</small>
+        </td>
         <td>
           <strong>{{ role.active_questions }}</strong> active / {{ role.total_questions }} total
-          <small>Aptitude {{ role.active_aptitude }}/{{ sections.Aptitude }} / Programming {{ role.active_programming }}/{{ sections.Programming }}</small>
+          <small>Aptitude {{ role.active_aptitude }}/{{ role.required_aptitude or sections.Aptitude }} | Programming {{ role.active_programming }}/{{ role.required_programming or sections.Programming }} | AI Interview {{ role.active_ai_interview or 0 }}/{{ role.required_ai_interview or role.ai_interview_max_questions or 15 }}</small>
         </td>
         <td>
           <span class="pill {{ 'warn' if not ready else '' }}">{{ "Ready" if ready else "Need more questions" }}</span>
         </td>
         <td class="actions">
+          {% if user_can_access('question_bank') %}
           <a href="{{ url_for('questions', role_slug=role.role_slug) }}">View Questions</a>
           <a href="{{ url_for('new_question', role_slug=role.role_slug) }}">Add Question</a>
+          {% endif %}
           <a href="{{ url_for('edit_role', role_id=role.role_id) }}">Edit Role</a>
+          {% if session.get("hr_is_admin") %}
+          <form method="post" action="{{ url_for('delete_role', role_id=role.role_id) }}" onsubmit="return confirm('Archive this role and its questions?');">
+            <button type="submit" class="danger-button">Archive</button>
+          </form>
+          {% endif %}
         </td>
       </tr>
       {% else %}
-      <tr><td colspan="5" class="empty">No roles found. Create your first interview role.</td></tr>
+      <tr><td colspan="9" class="empty">No roles found. Create your first interview role.</td></tr>
       {% endfor %}
     </tbody>
   </table>

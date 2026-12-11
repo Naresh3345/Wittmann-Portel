@@ -8,8 +8,12 @@
     <p class="muted">Connected to {{ db_label }}</p>
   </div>
   <div class="header-actions">
+    {% if user_can_access('roles') %}
     <a class="secondary-action" href="{{ url_for('roles') }}">Manage Roles</a>
+    {% endif %}
+    {% if user_can_access('question_bank') %}
     <a class="primary-action" href="{{ url_for('questions') }}">Manage Questions</a>
+    {% endif %}
   </div>
 </header>
 
@@ -38,17 +42,27 @@
   <div class="panel">
     <div class="panel-title">
       <h2>Recent Reports</h2>
+      {% if user_can_access('candidates') %}
       <a href="{{ url_for('candidates') }}">View all</a>
+      {% endif %}
     </div>
     <div class="report-list">
       {% for item in recent %}
-      <a class="report-row" href="{{ url_for('download_report', interview_id=item.interview_id) }}">
+      {% if user_can_access('candidates') %}
+      <a class="report-row" href="{{ url_for('view_report', interview_id=item.interview_id) }}">
+      {% else %}
+      <div class="report-row">
+      {% endif %}
         <span>
           <strong>{{ item.name }}</strong>
           <small>{{ item.role_name }} · {{ item.shortlist_status or "Pending" }}</small>
         </span>
         <b>{{ item.total_score }}</b>
+      {% if user_can_access('candidates') %}
       </a>
+      {% else %}
+      </div>
+      {% endif %}
       {% else %}
       <p class="empty">No completed reports yet.</p>
       {% endfor %}

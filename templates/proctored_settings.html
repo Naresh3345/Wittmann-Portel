@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Proctored Settings{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Test Protection</p>
+    <h1>Proctored Settings</h1>
+    <p class="muted">Control candidate test protection, warning types, and auto-submit limits.</p>
+  </div>
+</header>
+
+<form class="editor-form" method="post">
+  <section class="panel">
+    <div class="panel-title">
+      <div>
+        <h2>Protection</h2>
+        <p class="muted">When disabled, proctoring warnings are not counted during the test.</p>
+      </div>
+    </div>
+
+    <label class="check-row">
+      <input type="checkbox" name="protected_test_enabled" {{ "checked" if settings.protected_test_enabled else "" }}>
+      This test is protected
+    </label>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">
+      <div>
+        <h2>Interview Round Controls</h2>
+        <p class="muted">Enable or disable each of the 3 interview rounds system-wide.</p>
+      </div>
+    </div>
+
+    <div class="settings-grid">
+      <label class="check-row">
+        <input type="checkbox" name="aptitude_round_enabled" {{ "checked" if settings.aptitude_round_enabled is not defined or settings.aptitude_round_enabled else "" }}>
+        Round 1: Aptitude Round
+      </label>
+      <label class="check-row">
+        <input type="checkbox" name="programming_round_enabled" {{ "checked" if settings.programming_round_enabled is not defined or settings.programming_round_enabled else "" }}>
+        Round 2: Programming Round
+      </label>
+      <label class="check-row">
+        <input type="checkbox" name="ai_interview_round_enabled" {{ "checked" if settings.ai_interview_round_enabled is not defined or settings.ai_interview_round_enabled else "" }}>
+        Round 3: AI Interview Round
+      </label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">
+      <div>
+        <h2>Warning Controls</h2>
+        <p class="muted">Enable or disable each warning used during the candidate test.</p>
+      </div>
+    </div>
+
+    <div class="settings-grid">
+      <label class="check-row">
+        <input type="checkbox" name="tab_switch_enabled" {{ "checked" if settings.tab_switch_enabled else "" }}>
+        Tab switching warning
+      </label>
+      <label class="check-row">
+        <input type="checkbox" name="focus_warning_enabled" {{ "checked" if settings.focus_warning_enabled else "" }}>
+        Window focus warning
+      </label>
+      <label class="check-row">
+        <input type="checkbox" name="camera_warning_enabled" {{ "checked" if settings.camera_warning_enabled else "" }}>
+        Missing face warning
+      </label>
+      <label class="check-row">
+        <input type="checkbox" name="multiple_face_warning_enabled" {{ "checked" if settings.multiple_face_warning_enabled else "" }}>
+        Multiple faces warning
+      </label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">
+      <div>
+        <h2>Warning Limits</h2>
+        <p class="muted">The test auto-submits when these limits are reached. Maximum value is 100.</p>
+      </div>
+    </div>
+
+    <div class="form-row two">
+      <label>
+        Tab Switch Limit
+        <input type="number" name="tab_switch_limit" min="1" max="100" value="{{ settings.tab_switch_limit }}" required>
+      </label>
+      <label>
+        Total Warning Limit
+        <input type="number" name="warning_limit" min="1" max="100" value="{{ settings.warning_limit }}" required>
+      </label>
+    </div>
+  </section>
+
+  <button class="primary-action" type="submit">Save Proctored Settings</button>
+</form>
+{% endblock %}

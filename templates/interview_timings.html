@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Interview Timings{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Interview Setup</p>
+    <h1>Interview Timings</h1>
+    <p class="muted">Set enabled sections and time limits used by the candidate test.</p>
+  </div>
+</header>
+
+{% if roles %}
+<section class="panel timing-panel">
+  <div class="panel-title">
+    <div>
+      <h2>Set Timing</h2>
+      <p class="muted">Choose All Roles to apply the same time to every role.</p>
+    </div>
+    <span class="pill">Auto-close enabled</span>
+  </div>
+  <form class="timing-form-grid" method="post" action="{{ url_for('interview_timings') }}" style="display: flex; flex-direction: column; gap: 1.25rem;">
+    <div style="padding-bottom: 1rem; border-bottom: 1px solid var(--line, #e2e8f0);">
+      <label style="margin: 0; max-width: 400px;">
+        Role
+        <select name="role_id" required style="width: 100%;">
+          <option value="all" data-aptitude="20" data-programming="20" data-ai-interview="25" data-ai-questions="15" data-ai-question-seconds="90" {{ "selected" if selected_role_id == "all" else "" }}>All Roles</option>
+          {% for role in roles %}
+          <option value="{{ role.role_id }}" data-aptitude="{{ role.aptitude_minutes }}" data-programming="{{ role.programming_minutes }}" data-ai-interview="{{ role.ai_interview_minutes }}" data-ai-questions="{{ role.ai_interview_max_questions }}" data-ai-question-seconds="{{ role.ai_question_seconds or 90 }}" {{ "selected" if selected_role_id|string == role.role_id|string else "" }}>{{ role.role_name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1.25rem;">
+      <label style="margin: 0;">
+        Aptitude Time (minutes)
+        <input type="number" name="aptitude_minutes" min="1" max="180" value="{{ default_aptitude }}" required>
+      </label>
+      <label style="margin: 0;">
+        Programming Time (minutes)
+        <input type="number" name="programming_minutes" min="1" max="180" value="{{ default_programming }}" required>
+      </label>
+      <label style="margin: 0;">
+        AI Question Time (seconds)
+        <input type="number" name="ai_question_seconds" min="10" max="600" value="{{ default_ai_question_seconds or 90 }}" required placeholder="Seconds per question">
+      </label>
+      <label style="margin: 0;">
+        AI Max Questions
+        <input type="number" name="ai_interview_max_questions" min="1" max="15" value="{{ default_ai_questions }}" required>
+      </label>
+      <label style="margin: 0;">
+        AI Round Total Time (minutes)
+        <input type="number" name="ai_interview_minutes" min="1" max="180" value="{{ default_ai_interview }}" required>
+      </label>
+    </div>
+
+    <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 1.5rem; margin-top: 0.25rem;">
+      <label style="margin: 0; flex: 1; max-width: 320px;">
+        Total Test Time
+        <output class="timing-total" style="display: flex; align-items: center; min-height: 44px; padding: 0.5rem 1rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; font-weight: 700;">{{ default_aptitude + default_programming + default_ai_interview }} minutes</output>
+      </label>
+      <button class="primary-action" type="submit" style="min-width: 180px; height: 44px;">Save Timing</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-title">
+    <div>
+      <h2>Current Role Timings</h2>
+      <p class="muted">These timings are used when candidates start a new test.</p>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Role</th>
+        <th>Aptitude</th>
+        <th>Programming</th>
+        <th>AI Interview Round</th>
+        <th>Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for role in roles %}
+      <tr>
+        <td><strong>{{ role.role_name }}</strong><small>{{ role.role_slug }}</small></td>
+        <td>{{ role.aptitude_minutes }} min</td>
+        <td>{{ role.programming_minutes }} min</td>
+        <td>{{ role.ai_question_seconds or 90 }}s/q · {{ role.ai_interview_max_questions }} q · {{ role.ai_interview_minutes }} min</td>
+        <td><strong>{{ role.aptitude_minutes + role.programming_minutes + role.ai_interview_minutes }} min</strong></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<section class="panel">
+  <p class="empty">Create a role before setting interview timings.</p>
+  <a class="primary-action" href="{{ url_for('new_role') }}">Create Role</a>
+</section>
+{% endif %}
+
+<script>
+  const timingRoleSelect = document.querySelector('select[name="role_id"]');
+  const aptitudeMinutesInput = document.querySelector('input[name="aptitude_minutes"]');
+  const programmingMinutesInput = document.querySelector('input[name="programming_minutes"]');
+  const aiInterviewMinutesInput = document.querySelector('input[name="ai_interview_minutes"]');
+  const aiInterviewQuestionsInput = document.querySelector('input[name="ai_interview_max_questions"]');
+  const aiQuestionSecondsInput = document.querySelector('input[name="ai_question_seconds"]');
+  const timingTotal = document.querySelector('.timing-total');
+
+  const updateTimingTotal = () => {
+    if (!timingTotal) return;
+    const aptitude = Number(aptitudeMinutesInput?.value || 0);
+    const programming = Number(programmingMinutesInput?.value || 0);
+    const aiInterview = Number(aiInterviewMinutesInput?.value || 0);
+    timingTotal.value = `${aptitude + programming + aiInterview} minutes`;
+  };
+
+  const autoCalcAIRoundTime = () => {
+    if (!aiQuestionSecondsInput || !aiInterviewQuestionsInput || !aiInterviewMinutesInput) return;
+    const qSec = Number(aiQuestionSecondsInput.value || 90);
+    const maxQ = Number(aiInterviewQuestionsInput.value || 15);
+    const calcMins = Math.max(1, Math.round((qSec * maxQ) / 60));
+    aiInterviewMinutesInput.value = calcMins;
+    updateTimingTotal();
+  };
+
+  timingRoleSelect?.addEventListener('change', () => {
+    const selectedOption = timingRoleSelect.selectedOptions[0];
+    if (!selectedOption) return;
+    if (aptitudeMinutesInput) aptitudeMinutesInput.value = selectedOption.dataset.aptitude || '20';
+    if (programmingMinutesInput) programmingMinutesInput.value = selectedOption.dataset.programming || '20';
+    if (aiInterviewMinutesInput) aiInterviewMinutesInput.value = selectedOption.dataset.aiInterview || '25';
+    if (aiInterviewQuestionsInput) aiInterviewQuestionsInput.value = selectedOption.dataset.aiQuestions || '15';
+    if (aiQuestionSecondsInput) aiQuestionSecondsInput.value = selectedOption.dataset.aiQuestionSeconds || '90';
+    updateTimingTotal();
+  });
+
+  aptitudeMinutesInput?.addEventListener('input', updateTimingTotal);
+  programmingMinutesInput?.addEventListener('input', updateTimingTotal);
+  aiInterviewMinutesInput?.addEventListener('input', updateTimingTotal);
+  aiQuestionSecondsInput?.addEventListener('input', autoCalcAIRoundTime);
+  aiInterviewQuestionsInput?.addEventListener('input', autoCalcAIRoundTime);
+</script>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Mark Splitup{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Candidate Marks</p>
+    <h1>Question Mark Splitup</h1>
+    <p class="muted">{{ item.name }} - {{ item.role_name }} - {{ item.email }}</p>
+  </div>
+  <div class="header-actions">
+    <a class="secondary-action" href="{{ url_for('candidates') }}">Back to Candidates</a>
+    {% if item.report_path %}
+    <a class="primary-action" href="{{ url_for('view_report', interview_id=item.interview_id) }}">View Report</a>
+    {% endif %}
+  </div>
+</header>
+
+<section class="mark-summary">
+  <article class="panel">
+    <span>Saved Marks</span>
+    <strong>{{ item.total_score or 0 }}</strong>
+  </article>
+  <article class="panel">
+    <span>Earned Marks</span>
+    <strong>{{ splitup.earned_marks }}</strong>
+  </article>
+  <article class="panel">
+    <span>Total Marks</span>
+    <strong>{{ splitup.total_marks }}</strong>
+  </article>
+  <article class="panel">
+    <span>Calculated Percent</span>
+    <strong>{{ splitup.percentage }}%</strong>
+  </article>
+</section>
+
+<section class="panel mark-candidate-panel">
+  <div class="panel-title">
+    <h2>Candidate Details</h2>
+  </div>
+  <div class="candidate-details">
+    <div><span>Status</span><strong>{{ item.shortlist_status or item.status or "Pending" }}</strong></div>
+    <div><span>Start Time</span><strong>{{ item.interview_started_at.strftime("%d-%m-%Y %I:%M %p") if item.interview_started_at else (item.date.strftime("%d-%m-%Y %I:%M %p") if item.date else "-") }}</strong></div>
+    <div><span>End Time</span><strong>{{ item.interview_completed_at.strftime("%d-%m-%Y %I:%M %p") if item.interview_completed_at else "-" }}</strong></div>
+    <div><span>Latest Update</span><strong>{{ item.last_activity_at.strftime("%d-%m-%Y %I:%M %p") if item.last_activity_at else "-" }}</strong></div>
+    <div><span>Place</span><strong>{{ item.place }}</strong></div>
+    <div><span>Degree</span><strong>{{ item.degree }}</strong></div>
+    <div><span>Profile</span><strong>{{ item.experience_level }}</strong></div>
+  </div>
+</section>
+
+<section class="mark-split-list">
+  {% for question in splitup.questions %}
+  <article class="panel mark-question-card">
+    <div class="mark-question-head">
+      <div>
+        <span class="eyebrow">Question {{ question.number }}</span>
+        <h2>{{ question.section }} - {{ question.topic }}</h2>
+      </div>
+      <div class="mark-score-grid">
+        <div><span>Marks</span><strong>{{ question.marks }}</strong></div>
+        <div><span>Score</span><strong>{{ question.score_percent }}%</strong></div>
+        <div><span>Earned</span><strong>{{ question.earned_marks }}</strong></div>
+      </div>
+    </div>
+
+    <div class="mark-meta">
+      <div><span>Set</span><strong>{{ question.question_set }}</strong></div>
+      <div><span>Difficulty</span><strong>{{ question.difficulty }}</strong></div>
+      <div><span>Question ID</span><strong>{{ question.question_key }}</strong></div>
+    </div>
+
+    <div class="mark-answer-grid">
+      <div>
+        <span>Question</span>
+        <p>{{ question.question }}</p>
+      </div>
+      <div>
+        <span>Candidate Answer</span>
+        <p>{{ question.candidate_answer }}</p>
+      </div>
+      <div>
+        <span>Correct Answer</span>
+        <p>{{ question.correct_answer }}</p>
+      </div>
+      <div>
+        <span>AI Feedback</span>
+        <p>{{ question.feedback }}</p>
+      </div>
+    </div>
+  </article>
+  {% else %}
+  <div class="panel empty">No question-wise marks are available for this interview yet.</div>
+  {% endfor %}
+</section>
+{% endblock %}

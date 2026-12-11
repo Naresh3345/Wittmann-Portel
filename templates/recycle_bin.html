@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Archive{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Archived Items</p>
+    <h1>Archive</h1>
+    <p class="muted">Archived users, roles, candidates, and question-bank items are stored here for 1 month.</p>
+  </div>
+</header>
+
+<section class="panel">
+  <form method="post">
+    <div class="archive-toolbar">
+      <label class="select-all-control">
+        <input type="checkbox" id="archive-select-all">
+        <span>Select all</span>
+      </label>
+      <div class="actions">
+        <button type="submit" formaction="{{ url_for('restore_selected_from_recycle_bin') }}" onclick="return confirm('Restore selected archive items?');">Restore Selected</button>
+        {% if session.get("hr_is_admin") %}
+        <button type="submit" class="danger-button" formaction="{{ url_for('delete_selected_from_recycle_bin') }}" onclick="return confirm('Permanently delete selected archive items? This cannot be undone.');">Delete Selected</button>
+        {% endif %}
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th class="checkbox-cell">Select</th>
+          <th>Type</th>
+          <th>Name</th>
+          <th>Archived By</th>
+          <th>Archived Time</th>
+          <th>Auto Remove After</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td class="checkbox-cell">
+            <input type="checkbox" class="archive-check" name="recycle_ids" value="{{ item.recycle_id }}" aria-label="Select {{ item.display_name }}">
+          </td>
+          <td><span class="pill">{{ item.item_type }}</span></td>
+          <td>
+            <strong>{{ item.display_name }}</strong>
+            <small>ID: {{ item.item_id }}</small>
+          </td>
+          <td>{{ item.deleted_by or "-" }}</td>
+          <td>{{ item.deleted_at.strftime("%d-%m-%Y %I:%M %p") if item.deleted_at else "-" }}</td>
+          <td>{{ item.purge_after.strftime("%d-%m-%Y %I:%M %p") if item.purge_after else "-" }}</td>
+          <td class="actions">
+            <button type="submit" formaction="{{ url_for('restore_from_recycle_bin', recycle_id=item.recycle_id) }}" onclick="return confirm('Restore this item?');">Restore</button>
+            {% if session.get("hr_is_admin") %}
+            <button type="submit" class="danger-button" formaction="{{ url_for('delete_from_recycle_bin', recycle_id=item.recycle_id) }}" onclick="return confirm('Permanently delete this archive item? This cannot be undone.');">Delete</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="empty">Archive is empty.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </form>
+</section>
+<script>
+  const archiveSelectAll = document.getElementById("archive-select-all");
+  const archiveChecks = Array.from(document.querySelectorAll(".archive-check"));
+
+  if (archiveSelectAll) {
+    archiveSelectAll.addEventListener("change", () => {
+      archiveChecks.forEach((checkbox) => {
+        checkbox.checked = archiveSelectAll.checked;
+      });
+    });
+  }
+</script>
+{% endblock %}

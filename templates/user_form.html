@@ -48,9 +48,28 @@ Password: {{ created_password }}</pre>
   </div>
 
   <label class="check-row">
-    <input type="checkbox" name="is_admin">
+    <input type="checkbox" name="is_admin" {{ "checked" if form_values.is_admin else "" }}>
     Allow this user to create and manage HR portal users
   </label>
+
+  <section class="access-picker">
+    <div>
+      <h2>Portal Tab Access</h2>
+      <p class="muted">Select which HR portal tabs this user can open after login.</p>
+    </div>
+    <div class="access-grid">
+      {% for tab in portal_tabs %}
+      <label class="access-option">
+        <input type="checkbox" name="tab_permissions" value="{{ tab.key }}" {{ "checked" if tab.key in form_values.tab_permissions else "" }}>
+        <span>
+          <strong>{{ tab.label }}</strong>
+          <small>Allow access to {{ tab.label }}</small>
+        </span>
+      </label>
+      {% endfor %}
+    </div>
+    <p class="form-hint">Users and SMTP Settings remain main-admin controls. Enabling admin access above grants those tabs automatically.</p>
+  </section>
 
   <button class="primary-action" type="submit">Create User and Email Access</button>
 </form>

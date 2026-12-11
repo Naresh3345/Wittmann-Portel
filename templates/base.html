@@ -13,12 +13,30 @@
       <span></span><span></span><span></span>
     </button>
     <nav class="portal-nav" id="portal-nav" aria-label="HR portal navigation">
+      {% if user_can_access('dashboard') %}
       <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint == 'dashboard' else '' }}">Dashboard</a>
+      {% endif %}
+      {% if user_can_access('candidates') %}
       <a href="{{ url_for('candidates') }}" class="{{ 'active' if request.endpoint == 'candidates' else '' }}">Candidates</a>
+      {% endif %}
+      {% if user_can_access('candidate_approval') %}
+      <a href="{{ url_for('candidate_approval') }}" class="{{ 'active' if request.endpoint == 'candidate_approval' else '' }}">Candidate Approval</a>
+      {% endif %}
+      {% if user_can_access('roles') %}
       <a href="{{ url_for('roles') }}" class="{{ 'active' if request.endpoint in ['roles', 'new_role', 'edit_role'] else '' }}">Roles</a>
+      {% endif %}
+      {% if user_can_access('interview_timings') %}
+      <a href="{{ url_for('interview_timings') }}" class="{{ 'active' if request.endpoint == 'interview_timings' else '' }}">Interview Timings</a>
+      {% endif %}
+      {% if user_can_access('proctored_settings') %}
+      <a href="{{ url_for('proctored_settings') }}" class="{{ 'active' if request.endpoint == 'proctored_settings' else '' }}">Proctored Settings</a>
+      {% endif %}
+      {% if user_can_access('question_bank') %}
       <a href="{{ url_for('questions') }}" class="{{ 'active' if request.endpoint in ['questions', 'new_question', 'edit_question', 'import_questions'] else '' }}">Question Bank</a>
+      {% endif %}
       {% if session.get("hr_is_admin") %}
       <a href="{{ url_for('users') }}" class="{{ 'active' if request.endpoint in ['users', 'new_user'] else '' }}">Users</a>
+      <a href="{{ url_for('recycle_bin') }}" class="{{ 'active' if request.endpoint == 'recycle_bin' else '' }}">Archive</a>
       <a href="{{ url_for('smtp_settings') }}" class="{{ 'active' if request.endpoint == 'smtp_settings' else '' }}">SMTP Settings</a>
       {% endif %}
     </nav>
@@ -26,7 +44,7 @@
       <span>{{ session.get("hr_username") }}</span>
       <a href="{{ url_for('logout') }}">Logout</a>
     </div>
-    <a class="header-logo" href="{{ url_for('dashboard') }}">
+    <a class="header-logo" href="{{ url_for(first_allowed_endpoint()) }}">
       <img src="{{ url_for('static', filename='images/wittmann-logo-hq.png') }}" alt="Wittmann logo">
     </a>
   </header>
@@ -44,18 +62,192 @@
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
+  <div class="portal-nav-backdrop" id="portal-nav-backdrop"></div>
   {% if session.get("hr_logged_in") %}
   <script>
     const menuToggle = document.querySelector(".menu-toggle");
     const portalNav = document.querySelector(".portal-nav");
+    const navBackdrop = document.getElementById("portal-nav-backdrop");
 
     if (menuToggle && portalNav) {
-      menuToggle.addEventListener("click", () => {
-        const isOpen = portalNav.classList.toggle("open");
-        menuToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      const closePortalNav = () => {
+        portalNav.classList.remove("open");
+        if (navBackdrop) navBackdrop.classList.remove("open");
+        menuToggle.setAttribute("aria-expanded", "false");
+      };
+
+      const openPortalNav = () => {
+        portalNav.classList.add("open");
+        if (navBackdrop) navBackdrop.classList.add("open");
+        menuToggle.setAttribute("aria-expanded", "true");
+      };
+
+      menuToggle.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (portalNav.classList.contains("open")) {
+          closePortalNav();
+        } else {
+          openPortalNav();
+        }
+      });
+
+      if (navBackdrop) {
+        navBackdrop.addEventListener("click", () => {
+          closePortalNav();
+        });
+      }
+
+      portalNav.querySelectorAll("a").forEach((link) => {
+        link.addEventListener("click", () => closePortalNav());
+      });
+
+      document.addEventListener("click", (event) => {
+        if (!portalNav.classList.contains("open")) return;
+        if (event.target.closest(".portal-nav") || event.target.closest(".menu-toggle")) return;
+        closePortalNav();
       });
     }
   </script>
   {% endif %}
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const initLiveAutocomplete = () => {
+        const searchInputs = document.querySelectorAll('input[type="search"], input.live-autocomplete, input[name="search"]');
+
+        searchInputs.forEach((input) => {
+          if (input.dataset.autocompleteInit) return;
+          input.dataset.autocompleteInit = "true";
+          input.setAttribute("autocomplete", "off");
+
+          let wrapper = input.closest(".autocomplete-wrapper");
+          if (!wrapper) {
+            wrapper = document.createElement("div");
+            wrapper.className = "autocomplete-wrapper";
+            input.parentNode.insertBefore(wrapper, input);
+            wrapper.appendChild(input);
+          }
+
+          const dropdown = document.createElement("div");
+          dropdown.className = "autocomplete-dropdown";
+          wrapper.appendChild(dropdown);
+
+          let debounceTimer;
+          let selectedIndex = -1;
+
+          const highlightMatch = (text, query) => {
+            if (!query) return text;
+            const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, "gi");
+            return String(text).replace(regex, "<mark>$1</mark>");
+          };
+
+          const closeDropdown = () => {
+            dropdown.classList.remove("active");
+            dropdown.innerHTML = "";
+            selectedIndex = -1;
+          };
+
+          const fetchSuggestions = (query) => {
+            if (!query || query.trim().length < 1) {
+              closeDropdown();
+              return;
+            }
+
+            const scope = input.dataset.scope || "all";
+            fetch(`/api/search-suggestions?q=${encodeURIComponent(query.trim())}&scope=${encodeURIComponent(scope)}`)
+              .then((res) => res.json())
+              .then((items) => {
+                if (!items || items.length === 0) {
+                  closeDropdown();
+                  return;
+                }
+
+                dropdown.innerHTML = items
+                  .map((item, idx) => `
+                    <div class="autocomplete-item" data-value="${item.value}" data-index="${idx}">
+                      <div class="autocomplete-item-main">
+                        <span class="autocomplete-title">${highlightMatch(item.title, query)}</span>
+                        ${item.subtitle ? `<span class="autocomplete-subtitle">${item.subtitle}</span>` : ""}
+                      </div>
+                      <span class="autocomplete-badge ${(item.category || '').toLowerCase().replace(/\s+/g, '-')}">${item.category}</span>
+                    </div>
+                  `).join("");
+
+                dropdown.classList.add("active");
+                selectedIndex = -1;
+
+                dropdown.querySelectorAll(".autocomplete-item").forEach((itemEl) => {
+                  const selectOption = (e) => {
+                    e.preventDefault();
+                    input.value = itemEl.dataset.value;
+                    closeDropdown();
+                    const form = input.closest("form");
+                    if (form) form.submit();
+                  };
+                  itemEl.addEventListener("mousedown", selectOption);
+                  itemEl.addEventListener("click", selectOption);
+                });
+              })
+              .catch(() => closeDropdown());
+          };
+
+          input.addEventListener("input", (e) => {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => fetchSuggestions(e.target.value), 140);
+          });
+
+          input.addEventListener("search", () => {
+            if (!input.value) {
+              closeDropdown();
+              const form = input.closest("form");
+              if (form) form.submit();
+            }
+          });
+
+          input.addEventListener("focus", (e) => {
+            if (e.target.value && e.target.value.trim().length >= 1) {
+              fetchSuggestions(e.target.value);
+            }
+          });
+
+          input.addEventListener("keydown", (e) => {
+            const items = dropdown.querySelectorAll(".autocomplete-item");
+            if (!dropdown.classList.contains("active") || items.length === 0) return;
+
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              selectedIndex = (selectedIndex + 1) % items.length;
+              items.forEach((el, idx) => el.classList.toggle("selected", idx === selectedIndex));
+              items[selectedIndex]?.scrollIntoView({ block: "nearest" });
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              selectedIndex = (selectedIndex - 1 + items.length) % items.length;
+              items.forEach((el, idx) => el.classList.toggle("selected", idx === selectedIndex));
+              items[selectedIndex]?.scrollIntoView({ block: "nearest" });
+            } else if (e.key === "Enter" && selectedIndex >= 0) {
+              e.preventDefault();
+              const selectedItem = items[selectedIndex];
+              if (selectedItem) {
+                input.value = selectedItem.dataset.value;
+                closeDropdown();
+                const form = input.closest("form");
+                if (form) form.submit();
+              }
+            } else if (e.key === "Escape") {
+              closeDropdown();
+            }
+          });
+
+          document.addEventListener("mousedown", (e) => {
+            if (!wrapper.contains(e.target)) {
+              closeDropdown();
+            }
+          });
+        });
+      };
+
+      initLiveAutocomplete();
+    });
+  </script>
 </body>
 </html>

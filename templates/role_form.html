@@ -23,6 +23,105 @@
 
   <p class="muted">If you leave Role Slug empty, it will be created from the role name. This slug is used internally to connect questions with the role.</p>
 
+  <div class="form-row three">
+    <label class="checkbox-line">
+      <input type="checkbox" name="aptitude_enabled" {{ "checked" if not role or role.aptitude_enabled else "" }}>
+      Aptitude enabled
+    </label>
+    <label class="checkbox-line">
+      <input type="checkbox" name="programming_enabled" {{ "checked" if not role or role.programming_enabled else "" }}>
+      Programming enabled
+    </label>
+    <label class="checkbox-line">
+      <input type="checkbox" name="ai_interview_enabled" {{ "checked" if not role or role.ai_interview_enabled else "" }}>
+      AI Interview Round enabled
+    </label>
+  </div>
+
+  <div class="form-row three">
+    <label>
+      Aptitude Time (minutes)
+      <input type="number" name="aptitude_minutes" min="1" max="180" value="{{ role.aptitude_minutes if role else 20 }}" required>
+    </label>
+    <label>
+      Programming Time (minutes)
+      <input type="number" name="programming_minutes" min="1" max="180" value="{{ role.programming_minutes if role else 20 }}" required>
+    </label>
+    <label>
+      AI Interview Time (minutes)
+      <input type="number" name="ai_interview_minutes" min="1" max="180" value="{{ role.ai_interview_minutes if role else 25 }}" required>
+    </label>
+  </div>
+  <div class="form-row two">
+    <label>
+      AI Interview Max Questions
+      <input type="number" name="ai_interview_max_questions" min="1" max="15" value="{{ role.ai_interview_max_questions if role else 15 }}" required>
+    </label>
+  </div>
+  <p class="muted">These controls decide which rounds are shown to candidates. The AI Interview Round is capped at 15 questions and usually runs for 25 minutes.</p>
+
+  <label>
+    Allowed Degrees
+    <textarea name="allowed_degrees" placeholder="Example: B.Tech, B.E., B.Sc">{{ role.allowed_degrees if role else '' }}</textarea>
+  </label>
+  <p class="muted">Enter degrees separated by commas or new lines. Leave empty to allow any degree for this role.</p>
+
+  {% set current_sets = role.allowed_question_sets if role else '' %}
+  <div class="form-row three">
+    <label>
+      Paper Set Selection
+      <select name="paper_set_selection" id="role_paper_set_selection" onchange="toggleRoleCustomSetInput(this)">
+        <option value="all" {{ "selected" if not current_sets or current_sets == 'all' else "" }}>All Sets Mixed (Mix & Shuffle from all added sets)</option>
+        {% for s in ["Set 1", "Set 2", "Set 3", "Set 4", "Set 5"] %}
+          {% if not role_question_sets or s not in role_question_sets %}
+          <option value="{{ s }}" {{ "selected" if current_sets == s else "" }}>{{ s }}</option>
+          {% endif %}
+        {% endfor %}
+        {% if role_question_sets %}
+          {% for s in role_question_sets %}
+          <option value="{{ s }}" {{ "selected" if current_sets == s else "" }}>{{ s }}</option>
+          {% endfor %}
+        {% endif %}
+        <option value="custom" {{ "selected" if current_sets and current_sets not in (role_question_sets or []) and current_sets not in ["Set 1", "Set 2", "Set 3", "Set 4", "Set 5", "all"] else "" }}>Multiple Custom Sets...</option>
+      </select>
+    </label>
+    
+    <label id="role_custom_sets_wrapper" style="display: {{ 'block' if current_sets and current_sets not in (role_question_sets or []) and current_sets not in ['Set 1', 'Set 2', 'Set 3', 'Set 4', 'Set 5', 'all'] else 'none' }};">
+      Multiple Sets (comma separated)
+      <input name="custom_question_sets" value="{{ current_sets }}" placeholder="Example: Set 1, Set 2">
+    </label>
+
+    <label>
+      Total Question Count
+      <input type="number" name="total_paper_questions" min="1" max="200" value="{{ role.total_paper_questions if role else 30 }}" required>
+    </label>
+  </div>
+  <p class="muted">Select 'All Sets Mixed' to mix and shuffle questions from all available sets up to the Total Question Count, or choose a specific set (e.g. Set 1, Set 2, Set 5).</p>
+  {% if role_question_sets %}
+  <p class="muted">Available sets for this role: {{ role_question_sets|join(", ") }}</p>
+  {% endif %}
+
+  <div class="form-row two">
+    <label>
+      Total Paper Marks
+      <input type="number" name="total_paper_marks" min="0" max="1000" step="0.01" value="{{ role.total_paper_marks if role else 0 }}">
+    </label>
+    <label>
+      Shortlist Minimum Marks
+      <input type="number" name="shortlist_min_marks" min="0" max="1000" step="0.01" value="{{ role.shortlist_min_marks if role else 0 }}">
+    </label>
+  </div>
+  <p class="muted">Leave Total Paper Marks as 0 to give each question 1 mark. Enter a total, such as 100, to divide marks equally across the assigned questions. Shortlisting compares the candidate's earned marks with the shortlist minimum.</p>
+
   <button class="primary-action" type="submit">Save Role</button>
 </form>
+
+<script>
+  function toggleRoleCustomSetInput(selectEl) {
+    const customWrapper = document.getElementById('role_custom_sets_wrapper');
+    if (customWrapper) {
+      customWrapper.style.display = selectEl.value === 'custom' ? 'block' : 'none';
+    }
+  }
+</script>
 {% endblock %}
